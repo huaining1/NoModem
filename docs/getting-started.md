@@ -1,20 +1,14 @@
-# Getting started
+# 快速上手指南
 
-Two ways in: **with just a board** (the cell scanner: receive only, no SIM, works anywhere), then **with a lab**
-(signing in, sockets, 20 MHz, the test cell: transmits, lab only).
+本项目有两种体验方式：**仅使用开发板**（运行小区扫描器：纯接收、无需 SIM 卡、随处可用），以及**配合实验室环境**（鉴权入网、套接字通信、20 MHz 实验模式与单板测试基站：涉及无线发射，仅限实验室使用）。
 
-## With just a board: the cell scanner
+## 仅使用开发板：小区扫描器
 
-`apps/cell_scan` lists the LTE cells the board hears and measures the board's crystal. It contains no transmit
-code (the build checks the image and stops if any is linked), so an antenna is fine here. Receiving the broadcast
-part of LTE is allowed in most countries; check your local rules.
+`apps/cell_scan` 用于列出开发板接收到的 LTE 小区并测量板载晶振频偏。它完全不包含任何发射代码（编译脚本会检查生成的固件镜像，一旦链接了任何发射代码会立即报错中止），因此可以放心外接天线使用。接收 LTE 公共广播信号在绝大多数国家/地区均合法，具体请确认当地无线电法规。
 
-You need any ESP32-S3 board with 4 MB flash or more (a WROOM dev kit is the easiest) and its native USB port (often marked "USB"). The PCB
-antenna hears strong cells; a "-1U" kit with an external antenna hears more.
+你只需要任意一块配备 4 MB 及以上 Flash 的 ESP32-S3 开发板（常规 WROOM 开发板最省心）并连接其原生 USB 接口（丝印通常标有 `"USB"`）。板载 PCB 天线可接收较强的小区信号；带有外接天线的 `"-1U"` 模组开发板能搜到更多基站。
 
-**Flash it** from the browser: open the [flash page](https://jonathanmuller.github.io/NoModem/) in
-Chrome or Edge, plug the board in, press Install (leave "erase" unticked to keep a stored crystal value). Or build
-it with ESP-IDF v6.1.1:
+**通过浏览器一键烧录：** 使用 Chrome 或 Edge 打开[在线烧录页面](https://jonathanmuller.github.io/NoModem/)，插上开发板并点击 Install（不要勾选 `"erase"` 擦除全片，以免丢失已保存的晶振校准值）。或者使用 ESP-IDF v6.1.1 自行编译烧录：
 
 ```sh
 . ~/esp/esp-idf-v6.1.1/export.sh
@@ -23,267 +17,219 @@ idf.py set-target esp32s3
 idf.py build flash monitor
 ```
 
-If the board's only USB port goes through a USB-UART chip (CH343, CP2102) instead of the S3's native USB, use
-`idf.py -D CONSOLE_UART=1 set-target esp32s3`: the console then runs on UART0 (115200 baud), the port that chip
-gives you.
+如果开发板上的 USB 接口仅连接了 USB 转串口芯片（如 CH343、CP2102）而没有引出 S3 的原生 USB，请改用 `idf.py -D CONSOLE_UART=1 set-target esp32s3`：此时交互终端将运行在该转换芯片对应的 UART0（波特率 115200）上。
 
-**Commands** at the `lte>` prompt:
+`lte>` 提示符下支持的**交互命令**：
 
-| Command | What |
+| 命令 | 功能说明 |
 |---|---|
-| `scan` | Every 100 kHz of the FDD downlink bands the radio reaches (1840-1880, 1930-2020, 2110-2200, 2350-2360, 2620-2690 MHz); any key stops it (every `scan` form), the table then shows what it found so far |
-| `scan <band>` | One band, e.g. `scan 1` |
-| `scan <from> <to>` | A range in MHz, e.g. `scan 2110 2170` |
-| `nr` / `nr <band>` / `nr <MHz>` | 5G NR cells (n1, n3 above 1840 MHz, n7, n25, n30, n34, n38-n41, n66, n70): SSB frequency, PCI, signal and the MIB. Faster after an LTE `scan` has stored the crystal. No SIB1, so no operator name |
-| `lock <MHz> [PCI]` | Signal meter for the strongest cell there (or that PCI), a line about every second; any key stops |
-| `xtal` / `xtal set <ppb>` / `xtal clear` | Show / store by hand (a value you measured, e.g. with `ppb` below and `lock`) / forget the crystal correction |
-| `selftest` | Made-up cells through the detector: should end with `0 wrong` and `0 phantoms` |
-| `diag <MHz>` | One raster point with every step of the search printed (the crystal value is not stored) |
-| `ppb <value>` | Sets the crystal correction (ppb, positive when the board's clock runs high) until the next reset, without storing it: for a board whose cells never give a MIB. A steady `lock` offset of +46.9 kHz at 2137.5 MHz is `ppb -21941` |
-| `gain <index>` | Fixed receive gain, an index into the radio's gain table, not dB (the start sets 40; `-1` hands it to the radio's AGC) |
-| `heap` | Free internal RAM, its low point, and the unused stack of the scan task |
+| `scan` | 以 100 kHz 步进扫描射频可覆盖的所有 FDD 下行频段（1840-1880、1930-2020、2110-2200、2350-2360、2620-2690 MHz）；所有 `scan` 命令均可按任意键提前停止，并打印目前已发现的小区列表 |
+| `scan <band>` | 扫描指定频段，例如 `scan 1` |
+| `scan <from> <to>` | 扫描指定频率范围（单位 MHz），例如 `scan 2110 2170` |
+| `nr` / `nr <band>` / `nr <MHz>` | 扫描 5G NR 小区（支持 n1、1840 MHz 以上的 n3、n7、n25、n30、n34、n38-n41、n66、n70）：输出 SSB 频率、PCI、信号强度与 MIB。先运行一次 LTE `scan` 保存晶振校准值后扫描速度更快。暂不解码 SIB1，因此不显示运营商名称 |
+| `lock <MHz> [PCI]` | 指定频点最强小区（或指定 PCI）的实时信号强度计，约每秒输出一行；按任意键停止 |
+| `xtal` / `xtal set <ppb>` / `xtal clear` | 查看当前晶振校准值 / 手动写入保存（例如结合下方 `ppb` 与 `lock` 测得的值） / 清除已保存的晶振校准值 |
+| `selftest` | 向检测器注入内置合成测试小区信号：正常应以 `0 wrong` 和 `0 phantoms` 结束 |
+| `diag <MHz>` | 对单个频点栅格执行搜索并打印每一步详细调试信息（不保存晶振校准值） |
+| `ppb <value>` | 临时设置晶振补偿值（单位 ppb，板载时钟偏快时为正数），复位后失效且不写入 Flash：适用于无法从周边小区解出 MIB 的开发板。例如在 2137.5 MHz 处 `lock` 显示稳定频偏 `+46.9 kHz`，对应输入 `ppb -21941` |
+| `gain <index>` | 固定接收增益，参数为射频增益表索引而非 dB 值（启动默认为 `40`；设为 `-1` 则交由硬件 AGC 自动控制） |
+| `heap` | 查看剩余片上 RAM、历史最低剩余水位以及扫描任务的剩余栈空间 |
 
-**The table:** frequency, band, cell number (PCI), FDD or TDD, width and antenna ports (from the cell's MIB),
-signal (dB, relative to this board's input) and SNR. For 10, 15 and 20 MHz FDD cells with 2 or 4 ports, `details`
-shows the cell's SIB1: its operators (PLMN, MCC/MNC), area code (TAC) and 28-bit cell identity. 15 and 20 MHz need
-a board with PSRAM (`details: 15/20 MHz cells need a board with PSRAM`). Other widths say `details: 10, 15 and 20
-MHz cells only for now`; 1-port cells say `details: 2- and 4-port cells only for now`. TDD cells are listed as not
-supported; extended-CP cells (rare) may be missed. Every cell also gets one `JSON` line.
-A very strong cell (for example one cabled to the board) also reaches the radio 16, 32 or 48 MHz away from its
-frequency, because the 16 MS/s capture folds them onto each other. The scanner re-checks every cell it finds with a
-40 MS/s capture, where such copies land elsewhere, and lists only the real one.
+**结果表格字段说明：** 包含中心频率、频段（Band）、物理小区标识（PCI）、双工模式（FDD 或 TDD）、系统带宽与天线端口数（解析自小区 MIB）、相对信号强度（dB，相对于本板输入）以及信噪比（SNR）。对于 2 端口或 4 端口的 10、15 及 20 MHz FDD 小区，`details` 列会进一步展示 SIB1 广播信息：运营商列表（PLMN，即 MCC/MNC）、跟踪区码（TAC）以及 28 位小区标识（Cell ID）。其中解码 15 和 20 MHz 小区详情需要带 PSRAM 的开发板（无 PSRAM 时会提示 `details: 15/20 MHz cells need a board with PSRAM`）；其他带宽显示 `details: 10, 15 and 20 MHz cells only for now`；单天线端口小区显示 `details: 2- and 4-port cells only for now`。TDD 小区目前仅标记暂不支持；罕见的扩展循环前缀（Extended CP）小区可能会被漏扫。每个识别出的小区还会同步输出一行 `JSON` 格式数据。
+当存在极强信号小区（例如通过同轴线缆直连开发板时），由于 16 MS/s 采样会产生混叠折叠，在距离真实频率 16、32 或 48 MHz 处也会出现镜像响应；扫描器会自动以 40 MS/s 采样率对每个候选小区进行二次复核（混叠镜像会移位到其他位置），从而剔除镜像，仅保留真实小区。
 
-> **Privacy:** a scan tells where you are. The cell identity, TAC and operator together point to the towers near
-> you. Hide them before you post a scan (the issue template reminds you).
+> **隐私提示：** 扫描结果会暴露你的所在位置。小区标识（Cell ID）、TAC 与运营商代码组合起来即可定位你周边的基站位置。公开贴出扫描结果前请务必打码隐去（提交 Issue 的模板中也有相应提醒）。
 
-**Crystal:** each scan measures the board's crystal on the strongest cell it decoded, and stores the value in the
-board's flash (NVS) when it is new or moved by more than 1 ppm. The connecting firmwares use it automatically
-(below, "Crystal correction"). Flashing another firmware keeps it; erasing the whole flash removes it. A scan
-starts with a ±50 kHz search (any board), then narrows to ±15 kHz once the crystal is known.
+**晶振校准机制：** 每次扫描都会利用成功解码的最强小区测量板载晶振频偏；当首次测量或频偏变化超过 1 ppm 时，会将校准值写入开发板 Flash（NVS 分区）。后续烧录联网固件时会自动读取该校准值（详见下文“晶振频偏校准”）。重新烧录其他固件不会丢失该数据，只有整片擦除 Flash 才会将其清除。未知晶振偏差时扫描器默认在 ±50 kHz 范围内搜索，已知晶振校准值后则会收窄至 ±15 kHz。
 
-## With a lab
+## 配合实验室环境
 
-> **Lab use only.** Everything below assumes a shielded lab: the board cabled (through attenuators) to a test
-> LTE cell you are authorized to use, with permission to transmit on its frequencies. Never connect an antenna.
+> **仅限实验室使用。** 下文所有操作均要求在屏蔽实验室内进行：开发板必须通过同轴线缆（串联适当衰减器）连接至你获准使用的测试 LTE 基站，并持有相应频段的发射许可。严禁外接天线发射。
 
-### What you need
+### 所需器材
 
-| What | Notes |
+| 器材 | 说明 |
 |---|---|
-| An ESP32-S3 board | Any ESP32-S3 dev kit with 4 MB flash or more, and USB. A version with an antenna connector (e.g. "-1U" kits with U.FL) is easiest to cable. |
-| A Monogoto SoftSIM | A software SIM: you get its profiles from Monogoto / Onomondo (see "The SIM" below). No SIM card slot is needed. |
-| A test LTE cell | A lab eNodeB (for example srsRAN) that fits this code (see "The cell"), whose core network accepts your SIM. |
-| RF cable + attenuators | Between the S3's antenna port and the cell, sized for the S3's maximum output. |
-| A PC | Linux or macOS, with ESP-IDF **v6.1.1** and Python 3 (nothing else to install). |
+| ESP32-S3 开发板 | 任意配备 4 MB 及以上 Flash 且带 USB 接口的 ESP32-S3 开发板。带有外接天线座（如配备 IPEX/U.FL 座的 `"-1U"` 模组开发板）最便于连接射频线缆。 |
+| Monogoto SoftSIM | 软件定义 SIM 卡：可从 Monogoto 或 Onomondo 获取配置文件（见下文“配置 SoftSIM”），无需实体 SIM 卡槽。 |
+| LTE 测试基站 | 与本项目参数兼容的实验室 eNodeB（例如 srsRAN，详见下文“测试小区规格要求”），且其核心网已录入你的 SIM 卡签约信息。 |
+| 射频线缆与衰减器 | 连接在 S3 天线座与测试基站之间，衰减量需根据 S3 最大发射功率合理匹配。 |
+| 电脑（PC） | Linux 或 macOS 系统，安装 ESP-IDF **v6.1.1** 与 Python 3（无需安装其他额外依赖）。 |
 
-### The cell
+### 测试小区规格要求
 
-A 10 MHz build signs in on one frequency only (the 20 MHz console looks for its cell itself). Out of the box that is a
-made-up **example cell** at the band centre: it builds and starts, but finds no cell. Put your cell's frequency in
-first ("Your cell" below).
+10 MHz 固件每次编译仅支持接入单一指定频点（20 MHz 控制台支持自动搜寻小区）。仓库默认配置的是一个位于频段中心的虚拟**示例小区**：可以直接编译启动，但不会搜到真实基站。请先填入你的测试基站频率（见下文“配置你的测试小区”）。
 
-| | 10 MHz (example `apps/lte_sockets`) | 20 MHz (`apps/mhz20`, experimental) |
+| 参数项 | 10 MHz 模式（示例 `apps/lte_sockets`） | 20 MHz 模式（`apps/mhz20`，实验性） |
 |---|---|---|
-| Band | band 1 (example: 2140 / 1950 MHz, EARFCN 300) | any FDD band the S3 tunes (lab: band 7); downlink found by a scan or given on the console, uplink from SIB1's band |
-| Cell number (PCI) | any: found on the chip (reference signals), tables made on the chip | any: found on the chip (PSS/SSS), tables made on the chip |
-| Bandwidth | 50 PRB (10 MHz) | 100 PRB (20 MHz) |
-| Ports, PHICH | two ports, normal CP, PHICH normal, Ng = 1 | two ports, normal CP, PHICH normal, any Ng (from the MIB) |
-| Network code (PLMN) | read from the cell | read from the cell |
-| Random access | read from the cell: preamble made on the chip for its root sequence and zone (any), kept in the `prach` flash partition; PRACH configurations 0-15 (format 0) | the same; SIB2 read again when SIB1's valueTag changes |
+| 频段（Band） | Band 1（示例：下行 2140 / 上行 1950 MHz，EARFCN 300） | S3 射频可调谐的任意 FDD 频段（实验室测试为 Band 7）；下行频点可通过自动扫描或终端命令指定，上行频点根据 SIB1 频段号自动推算 |
+| 物理小区标识（PCI） | 任意：由芯片通过参考信号自动识别，并在片上实时生成查找表 | 任意：由芯片通过 PSS/SSS 同步信号自动识别，并在片上实时生成查找表 |
+| 系统带宽 | 50 PRB（10 MHz） | 100 PRB（20 MHz） |
+| 天线端口与 PHICH | 2 天线端口、常规 CP、常规 PHICH 时长、Ng = 1 | 2 天线端口、常规 CP、常规 PHICH 时长、任意 Ng（从 MIB 读取） |
+| 网络代码（PLMN） | 从小区广播自动读取 | 从小区广播自动读取 |
+| 随机接入（PRACH） | 从小区广播自动读取：根据基站根序列与循环移位参数在片上生成前导码（支持任意配置）并缓存至 `prach` Flash 分区；支持 PRACH 配置索引 0–15（Format 0） | 同左；当 SIB1 中的 `valueTag` 发生变化时会自动重新读取 SIB2 |
 
-On the 10 MHz cell the preamble follows the cell: the first sign-in after a change makes it (about a second,
-once; the console says "preamble made for the tower's settings") and the next sign-in uses it.
+在 10 MHz 小区上，随机接入前导码会自动适配基站配置：小区参数变更后的首次入网会在片上生成前导码（约耗时 1 秒，仅执行一次，终端打印 `"preamble made for the tower's settings"`），后续入网直接复用。
 
-### The `private/` folder
+<a id="the-private-folder"></a>
 
-Everything about your own lab stays in one folder, `private/`, at the top of the repo. The repo ships it with
-**example values** (the example cell, a SoftSIM of zeros), so you can see exactly what goes where. Replace them with
-yours, and **never commit or publish your real ones** (`git update-index --skip-worktree private/...` helps).
+### `private/` 私有配置目录
+
+与你个人实验室相关的所有参数均集中存放在仓库根目录的 `private/` 文件夹下。仓库出厂自带**示例占位值**（虚拟示例小区及全零 SoftSIM），方便你对照填写格式。请将其替换为你自己的真实配置，并**切勿提交或公开发布真实文件**（可使用 `git update-index --skip-worktree private/...` 防止误提交）。
 
 ```
 private/
-├── lab_cell/                your cell (next section)
-│   └── sdkconfig.cell       its values: frequencies, crystal
-├── sim/profile.txt          your SoftSIM profile, one line of hex ("The SIM" below)
-├── board_mac                optional: your board's MAC, so the lab scripts find its port
-└── privacy_terms.txt        optional: words scripts/lab/privacy_scan.sh must never find in public files
+├── lab_cell/                你的实验室小区配置（见下一节）
+│   └── sdkconfig.cell       小区参数：上下行频率、晶振补偿值
+├── sim/profile.txt          你的 SoftSIM 配置文件，单行十六进制字符串（见下文“配置 SoftSIM”）
+├── board_mac                可选：开发板 MAC 地址，供实验室脚本自动定位串口
+└── privacy_terms.txt        可选：敏感词列表，供 scripts/lab/privacy_scan.sh 检查公开文件防泄漏
 ```
 
-Steps:
+操作步骤：
 
-1. Open the files in `private/`: each holds an example of what goes there.
-2. Run the scanner on your cell (`scan`, or `lock <MHz>`): it gives the downlink frequency for `sdkconfig.cell` and
-   stores the board's crystal value.
-3. Write `sdkconfig.cell` ("Your cell" below).
-4. Put the SoftSIM profile in `private/sim/profile.txt` ("The SIM" below).
-5. Build with `LTE_SOCKETS_LAB=1` ("Build and flash the example" below).
+1. 查看 `private/` 下的各个示例文件，了解对应格式。
+2. 对着你的测试基站运行一次扫描器（`scan` 或 `lock <MHz>`）：获取用于填写 `sdkconfig.cell` 的下行频率，同时自动保存开发板晶振校准值。
+3. 编辑 `sdkconfig.cell`（见下文“配置你的测试小区”）。
+4. 将 SoftSIM 配置写入 `private/sim/profile.txt`（见下文“配置 SoftSIM”）。
+5. 设置环境变量 `LTE_SOCKETS_LAB=1` 进行编译（见下文“编译并烧录示例程序”）。
 
-### Your cell
+<a id="your-cell"></a>
 
-The 10 MHz cell's frequencies are build settings (`menuconfig` → "LTE cell and board"; `apps/mhz20` needs none of this).
-Keep yours in `private/lab_cell/sdkconfig.cell`, unpublished (whole MHz; one setting per line, no comments after a value):
+### 配置你的测试小区
+
+10 MHz 小区的上下行频率属于编译期配置项（位于 `menuconfig` → `"LTE cell and board"`；`apps/mhz20` 无需此项配置）。请将你的配置保存在不公开的 `private/lab_cell/sdkconfig.cell` 中（整数 MHz，每行一个配置项，值后面不要加行尾注释）：
 
 ```
 CONFIG_LTE_CELL_DL_MHZ=2140
 CONFIG_LTE_CELL_UL_MHZ=1950
 ```
 
-Only if you need them:
+以下可选项仅在有特殊需求时添加：
 
-| Setting | What |
+| 配置项 | 作用 |
 |---|---|
-| `CONFIG_LTE_CELL_PCI` | Sign in to this cell number only; without it the board takes the cell it finds on the frequency |
-| `CONFIG_LTE_BOARD_XTAL_PPB` | The crystal correction, instead of the scanner's stored value |
+| `CONFIG_LTE_CELL_PCI` | 强制仅接入指定 PCI 的小区；不设置时开发板会自动接入该频点上搜到的可用小区 |
+| `CONFIG_LTE_BOARD_XTAL_PPB` | 手动指定晶振补偿值，覆盖扫描器保存在 Flash 中的校准值 |
 
-Then build with `LTE_SOCKETS_LAB=1` in the environment, in a new build folder: the build adds `sdkconfig.lab` (the
-radio may transmit) and `private/lab_cell/sdkconfig.cell`, and stops without them (`MHZ20_LAB=1` for `apps/mhz20`
-adds only `sdkconfig.lab`).
-`scripts/lab/build.sh` does this for the lab builds.
+随后在全新构建目录中携带环境变量 `LTE_SOCKETS_LAB=1` 执行编译：构建系统会自动叠加 `sdkconfig.lab`（开启射频发射权限）与 `private/lab_cell/sdkconfig.cell`，缺少任一文件均会报错中止（`apps/mhz20` 使用 `MHZ20_LAB=1`，仅叠加 `sdkconfig.lab`）。你也可以直接使用 `scripts/lab/build.sh` 完成实验室版本构建。
 
-### The SIM
+<a id="the-sim"></a>
 
-Order SoftSIMs from Monogoto. They come as a CSV file (columns ICCID, IMSI, MSISDN, profile). The `profile`
-column is the SIM in hex: copy it for one SIM into a one-line text file, `private/sim/profile.txt`. It holds the SIM's
-identity and keys: keep it secret. (Onomondo's own SoftSIMs give the same hex with the
-[Onomondo SoftSIM CLI](https://github.com/onomondo/onomondo-softsim-cli): `softsim next --format=hex`.)
+### 配置 SoftSIM
 
-Your cell's core network must know this SIM (IMSI, K, OPc). The code asks for no APN: the network's default
-APN is used.
+从 Monogoto 订购 SoftSIM 后会获得一份 CSV 文件（包含 `ICCID`、`IMSI`、`MSISDN`、`profile` 四列）。其中 `profile` 列即为十六进制编码的 SIM 镜像：复制其中一张卡的 `profile` 字段，存为单行纯文本文件 `private/sim/profile.txt`。该文件包含 SIM 卡身份与根密钥，请妥善保密。（如果使用 Onomondo 官方 SoftSIM，可通过 [Onomondo SoftSIM CLI](https://github.com/onomondo/onomondo-softsim-cli) 执行 `softsim next --format=hex` 导出相同格式的十六进制字符串。）
 
-In your own app you can also pass the SIM directly: `lte_netif_set_sim()` (IMSI, K, OPc) or
-`lte_netif_set_sim_profile()` (the hex text). Both keep it in RAM only.
+测试基站所连的核心网必须已录入该 SIM 卡的签约参数（IMSI、K、OPc）。固件在附着时不指定特定 APN，直接使用核心网为该卡分配的默认 APN。
 
-### Build and flash the example
+在你自己编写的应用程序中，也可以直接通过代码注入 SIM 参数：调用 `lte_netif_set_sim()`（传入 IMSI、K、OPc）或 `lte_netif_set_sim_profile()`（传入十六进制字符串）。两种方式均仅将数据保存在 RAM 中。
+
+### 编译并烧录示例程序
 
 ```sh
-# ESP-IDF v6.1.1, installed once with ./install.sh esp32s3 (see Espressif's guide)
+# 需预先安装 ESP-IDF v6.1.1（执行过一次 ./install.sh esp32s3，详见乐鑫官方文档）
 . ~/esp/esp-idf-v6.1.1/export.sh
 cd apps/lte_sockets
-export LTE_SOCKETS_LAB=1                     # your cell (private/lab_cell, "Your cell") and transmit on
+export LTE_SOCKETS_LAB=1                     # 加载实验室小区配置（private/lab_cell）并开启发射权限
 idf.py set-target esp32s3
-idf.py menuconfig                            # check the settings below
+idf.py menuconfig                            # 可检查下方两项关键配置
 idf.py build flash
 ```
 
-Without `LTE_SOCKETS_LAB` the build is for the example cell, with transmit off. Two settings in `menuconfig` →
-"Component config":
+若未设置 `LTE_SOCKETS_LAB`，编译出的固件将指向虚拟示例小区且禁止发射。`menuconfig` → `"Component config"` 下有两个关键开关：
 
-- **"The radio may transmit"** (`LTE_NETIF_ALLOW_TX`, in "LTE network interface"). Off by default: then the
-  library refuses to start and sends nothing. `LTE_SOCKETS_LAB=1` turns it on: only in the lab setup described
-  above.
-- **"Board: crystal correction"** (`LTE_BOARD_XTAL_PPB`, in "LTE cell and board"). The default 0 means auto:
-  the value the scanner stored on this board. See "Crystal correction" below.
+- **"The radio may transmit"**（`LTE_NETIF_ALLOW_TX`，位于 `"LTE network interface"` 下）：默认关闭，此时网络库拒绝启动且不会发出任何射频信号。设置 `LTE_SOCKETS_LAB=1` 会将其打开——请务必仅在上文所述的受控实验室环境中使用。
+- **"Board: crystal correction"**（`LTE_BOARD_XTAL_PPB`，位于 `"LTE cell and board"` 下）：默认值 `0` 表示自动读取扫描器保存在本板 Flash 中的校准值，详见下文“晶振频偏校准”。
 
-For the 20 MHz test console: the same steps in `apps/mhz20` with `MHZ20_LAB=1`; its transmit setting is in
-`menuconfig` → "mhz20" → "The radio may transmit".
+对于 20 MHz 测试控制台：进入 `apps/mhz20` 目录并改用 `MHZ20_LAB=1` 执行相同步骤；其发射开关位于 `menuconfig` → `"mhz20"` → `"The radio may transmit"`。
 
-### Run it
+### 运行测试
 
-From the repository root:
+在仓库根目录下执行：
 
 ```sh
 python3 scripts/load_sim.py --port /dev/ttyACM0 private/sim/profile.txt
 ```
 
-This loads the SIM into the board's RAM and then shows the board's output (Ctrl-C to quit). Run it again after
-every reset or flash: the board forgets the SIM. Don't use `idf.py monitor` for this: opening the port the usual
-way resets the S3 and erases the SIM again.
+该脚本会将 SoftSIM 配置注入开发板 RAM，并随即接管串口输出日志（按 `Ctrl-C` 退出）。每次开发板复位或重新烧录后都需要重新运行该脚本，因为断电复位会清空 RAM 中的 SIM 数据。请勿使用 `idf.py monitor` 查看日志：常规打开串口的方式会触发 ESP32-S3 复位，导致刚加载的 SoftSIM 被清空。
 
-The example then signs in, prints the address, does a DNS lookup, one UDP and one TCP exchange with the
-network's DNS server, stops the library and starts it again, sends UDP on the new link, and stops. A good run prints, near the end:
+启动后，示例程序会自动鉴权注册、打印分配到的 IP 地址，向核心网 DNS 服务器依次执行一次域名解析、一次 UDP 收发和一次 TCP 收发，随后主动断开并重启 LTE 网络库，在新建立的链路上再次发送 UDP 数据包后结束。完整跑通时会在末尾输出：
 
 ```
 lte_sockets: done: lookup OK, udp OK, tcp OK, after link loss OK
 ```
 
-Typical: an address after 5 to 10 s. Failed sign-ins in between are normal; the library retries by itself.
+通常启动后 5 到 10 秒即可获取 IP 地址。期间偶发单次入网失败属于正常现象，网络库会自动重试。
 
-20 MHz: in `apps/mhz20`, after loading the SIM, type `a20 attach 8 4 10000 i-am-cabled` in the same window (8 tries per
-cell; the last word confirms the board is cabled). It starts on the last cell that worked, else it scans (about half a
-minute, or some 5 minutes when no carrier is on a whole MHz) and tries the 20 MHz cells it hears, the strongest first. It
-reads each cell's settings by itself and prints how far each try got. To name the cell, put its downlink in MHz before
-the last word: `a20 attach 8 4 10000 2650 i-am-cabled`.
+**20 MHz 模式：** 在 `apps/mhz20` 中，通过脚本加载完 SoftSIM 后，在同一终端窗口输入 `a20 attach 8 4 10000 i-am-cabled`（每个小区最多尝试 8 次；末尾参数用于确认开发板已通过同轴线缆连接）。程序会优先尝试上一次成功的频点，否则自动执行全频段扫描（耗时约半分钟；若载波中心不在整 MHz 栅格上则约需 5 分钟），并按信号由强到弱依次尝试发现的 20 MHz 小区，自动解析广播参数并打印每次尝试到达的阶段。若需直接指定下行中心频率（单位 MHz），可将其加在最后一个确认参数之前：`a20 attach 8 4 10000 2650 i-am-cabled`。
 
-### Crystal correction
+### 晶振频偏校准
 
-The radio's frequency comes from the board's 40 MHz crystal, which is off by some ppm on every board.
+射频本振时钟源自开发板上的 40 MHz 晶振，每块板子都存在数 ppm 的固有偏差。
 
-**Auto (the default).** Leave `LTE_BOARD_XTAL_PPB` (and `MHZ20_XTAL_PPB` for the 20 MHz console) at 0. Run the
-scanner once on the board, near any LTE cell or in the lab: it stores the board's value. `lte_sockets`, your own
-app on `lte_netif`, and `mhz20` then start from it. With nothing stored they use 0.
+**自动模式（默认）：** 将 `LTE_BOARD_XTAL_PPB`（以及 20 MHz 控制台的 `MHZ20_XTAL_PPB`）保持为 `0`。先在有现网 LTE 信号的位置或实验室内运行一次小区扫描器，即可将校准值存入本板 Flash。此后 `lte_sockets`、基于 `lte_netif` 开发的自有应用以及 `mhz20` 都会自动加载该校准值（若 Flash 中无记录则默认按 `0` 启动）。
 
-**Manual.** Any other value wins over the stored one. To find it by hand, if sign-ins never get past "no tower
-found" or "the tower gave no uplink turn":
+**手动校准：** 任何非零配置值都会优先覆盖 Flash 中保存的校准值。如果入网始终卡在 `"no tower found"` 或 `"the tower gave no uplink turn"`，可按以下步骤手动推算：
 
-1. Run the example and look for `lte: sync CFO=<n> Hz` lines (the frequency error seen on the cell).
-2. New value = old value - n × 1000 / f, with f the cell's downlink in MHz. Example at 2140 MHz: CFO = +2000 Hz
-   with -10000 → -10000 - 935 = -10935.
-3. Rebuild and check again. A few kHz is fine (the lab board shows +1 to +3 kHz as it warms up).
+1. 运行示例程序，观察串口日志中是否出现 `lte: sync CFO=<n> Hz`（即相对于基站测得的载波频偏）。
+2. 按公式计算：`新校准值 = 旧校准值 - n × 1000 / f`（其中 `f` 为小区下行中心频率，单位 MHz）。例如在 2140 MHz 下，旧值为 `-10000` 时测得 `CFO = +2000 Hz`，则新值为 `-10000 - 935 = -10935`。
+3. 重新编译烧录并验证。残余频偏在几 kHz 以内即可正常工作（实验室开发板升温过程中通常会呈现 +1 至 +3 kHz 的漂移）。
 
-The line only appears when the error is under about 5 kHz (2.4 ppm). If it never appears, the value is too far
-off: try values 2000 apart (2000, -2000, 4000, -4000, ... up to about ±20000) until it does, then use the rule
-above.
+注意：只有当频偏小于约 5 kHz（约 2.4 ppm）时才会打印 `sync CFO` 日志。如果始终不出现该行日志，说明初始晶振偏差过大：可以按 2000 为步进依次盲试（`2000`、`-2000`、`4000`、`-4000`……直至约 `±20000`），直到出现 `sync CFO` 日志后再按上述公式微调。
 
-The 20 MHz console adjusts by itself within about ±2 ppm of its starting value (stored, or `MHZ20_XTAL_PPB`).
+20 MHz 控制台支持在初始校准值（Flash 保存值或 `MHZ20_XTAL_PPB`）正负约 2 ppm 范围内自动跟踪收敛。
 
-### When it does not work
+### 常见问题排查
 
-| You see | Usually |
+| 日志现象 | 常见原因与解决办法 |
 |---|---|
-| `ESP_ERR_NOT_ALLOWED` at start | "The radio may transmit" is off |
-| `waiting for the SIM` forever | Load the profile with `scripts/load_sim.py` (after every reset) |
-| Only "no tower found" | Cell off, the build's cell values ("Your cell"), cable, or crystal value far off |
-| "the tower gave no uplink turn" most of the time | Crystal value, or uplink attenuation too high or too low |
-| "access not confirmed by the tower" | Radio: the cell's answer to the first message never came (crystal, attenuation) |
-| "the SIM keys were not accepted" / "the network refused the subscriber" | The core network doesn't know the SIM |
-| "attached, but no data connection" | The core network has no default APN for this SIM |
+| 启动时报 `ESP_ERR_NOT_ALLOWED` | 未开启 `"The radio may transmit"` 发射允许开关 |
+| 一直停留在 `waiting for the SIM` | 需使用 `scripts/load_sim.py` 加载 SoftSIM（每次复位后均需执行） |
+| 只有 `"no tower found"` | 测试基站未开启、编译配置的频点有误（检查“配置你的测试小区”）、线缆连接问题，或晶振校准值偏差过大 |
+| 频繁出现 `"the tower gave no uplink turn"` | 晶振校准不够准确，或上行链路衰减器阻值过大 / 过小 |
+| `"access not confirmed by the tower"` | 射频链路质量问题：未收到基站对首条随机接入消息的响应（检查晶振校准值与衰减量） |
+| `"the SIM keys were not accepted"` / `"the network refused the subscriber"` | 测试基站核心网未注册该 SIM 卡的签约密钥 |
+| `"attached, but no data connection"` | 核心网未给该 SIM 卡配置默认 APN |
 
-## The test cell
+<a id="the-test-cell"></a>
 
-`apps/cell_tower` makes one ESP32-S3 a small LTE test cell. It is experimental: what works and what does not is in the
-[README](../README.md#a-test-cell-on-one-board-lab).
+## 单板测试基站
 
-> **Shielded lab or licence only.** The board sends nothing until it is built with `CELL_TOWER_LAB=1` **and** gets a
-> start command. Cable it first. Phones on this cell cannot
-> make calls, **also no emergency calls**: use only test phones, and keep all others out of its reach.
+`apps/cell_tower` 可将一块 ESP32-S3 变成微型 LTE 测试基站。该功能目前处于实验阶段，具体支持与未支持的特性清单请参阅主说明文档的[单板微型测试基站章节](../README.md#a-test-cell-on-one-board-lab)。
 
-You need:
+> **仅限屏蔽实验室或持证频段使用。** 必须同时使用 `CELL_TOWER_LAB=1` 编译**且**通过串口发送启动指令后，开发板才会开始发射。请务必先接好同轴线缆与衰减器。接入该测试基站的手机无法拨打电话，**同样无法拨打紧急救援电话**：请仅使用专用测试手机，并确保信号不会覆盖到任何其他人的设备。
 
-| What | Notes |
+你需要准备：
+
+| 器材 | 说明 |
 |---|---|
-| An ESP32-S3 board | As for the phone side. Run the scanner on it once near a real cell first: the test cell uses the stored crystal value, and phones ignore a cell that is too far off frequency. |
-| A cable and attenuators | Between the board's antenna port and the phone or modem under test, inside the shielded lab. |
-| A test device with LTE band 1 | Tested with one Android phone. |
-| A test SIM whose keys you know | A programmable SIM with IMSI, K and OPc. The network code must be a test or private one (MCC 001 or 999); with any other the cell refuses to start. |
+| ESP32-S3 开发板 | 硬件要求与终端侧相同。使用前请先在有真实基站信号处运行一次扫描器校准晶振：测试基站会读取 Flash 中存储的晶振校准值，若频率偏差过大，商用手机会直接忽略该小区。 |
+| 射频同轴线缆与衰减器 | 在屏蔽实验室内连接开发板天线座与待测手机或模组。 |
+| 支持 LTE Band 1 的测试终端 | 已使用一台 Android 手机实测验证。 |
+| 已知密钥的测试 SIM 卡 | 可编程白卡（已知 IMSI、K 和 OPc）。网络号段必须为测试网或专网代码（MCC 为 `001` 或 `999`），使用其他任何号段基站均会拒绝启动。 |
 
-Build and flash it (no files in `private/` are needed; the cell is fixed: 2140 MHz down, 1950 MHz up, 10 MHz wide):
+编译并烧录（无需配置 `private/` 目录；测试基站参数固定为：下行 2140 MHz、上行 1950 MHz、带宽 10 MHz）：
 
 ```sh
 cd apps/cell_tower
-export CELL_TOWER_LAB=1      # transmit allowed: lab only
+export CELL_TOWER_LAB=1      # 允许射频发射：仅限实验室环境
 idf.py set-target esp32s3
 idf.py build flash
 ```
 
-This standard build is made for a normal phone. Our own S3 phone (`apps/lte_sockets`) cannot sign in to it yet: that
-worked only with a special lab build of the cell ([Roadmap](roadmap.md)).
+当前标准构建版本针对普通商用手机设计；本项目自研的 S3 终端（`apps/lte_sockets`）暂无法直接接入标准版基站，需配合实验室特殊定制版基站固件方可互通（详见[开发路线图](roadmap.md)）。
 
-Without `CELL_TOWER_LAB=1` the board refuses to start the cell. Set it before the first `set-target`, in a new build
-folder. The cell stops by itself after 30 minutes; reset the board and start it again for more.
+若未设置 `CELL_TOWER_LAB=1`，开发板将拒绝启动基站功能。请在全新构建目录中、首次执行 `set-target` 之前设置该环境变量。测试基站运行满 30 分钟后会自动停止发射；如需继续测试，复位开发板并重新发送启动指令即可。
 
-Start it: open the board's serial port in a terminal and send one line with the card's values, separated by spaces (a second card can follow on the same line):
+**启动基站：** 用串口终端打开开发板端口，发送一行以空格分隔的测试卡签约参数（如需注册第二张卡，可在同一行继续追加）：
 
 ```
-r <IMSI> <K, 32 hex digits> <OPc, 32 hex digits>
+r <IMSI> <K, 32位十六进制> <OPc, 32位十六进制>
 ```
 
-The board does not print the values and keeps them in RAM only, so send the line again after every reset. Your terminal
-program may keep a log: these are your SIM's keys. The cell takes its network code from the first card, and stays
-silent until it gets the line. `x` with a number
-right behind it (`x-5000`) stores a crystal value in ppb by hand.
+开发板不会在串口回显这些密钥，且仅将其保存在 RAM 中，因此每次复位后都需重新发送。请注意你的串口终端软件可能会记录本地日志——这些是你的 SIM 密钥。测试基站会自动提取第一张卡的 MCC/MNC 作为广播网络号，在收到该命令前保持静默不发射。发送 `x` 紧跟数值（例如 `x-5000`）可手动以 ppb 为单位写入保存晶振校准值。
 
-On the phone, add an APN for the test network (any name): some phones never try to sign in without one. Then turn
-airplane mode off and wait: finding the cell can take more than a minute. A good sign-in prints:
+在测试手机上，为该测试网络新建一个 APN（名称任意）：部分手机在未配置 APN 时不会发起注册。随后关闭飞行模式并耐心等待（搜网耗时可能超过 1 分钟）。成功鉴权附着时会输出如下日志：
 
 ```
 auth: subscriber matched, STATUS then Authentication Request (1), frame ...
@@ -291,5 +237,4 @@ auth: RES verified (1), frame ...
 attach: complete, the UE has its address (1), frame ...
 ```
 
-The checks that need no radio run on a Linux PC: `components/tower/core/host/build.sh run` (sign-in) and
-`components/tower/enb/host/run.sh` (radio side).
+无需硬件射频的主机侧协议单元测试可直接在 Linux PC 上运行：`components/tower/core/host/build.sh run`（核心网鉴权入网测试）与 `components/tower/enb/host/run.sh`（无线基站侧测试）。

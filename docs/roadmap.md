@@ -1,44 +1,42 @@
-# Roadmap
+# 开发路线图
 
-What comes next, roughly in order. Items marked **good first issue** need no lab and no transmitting: a board, an
-antenna and a PC are enough.
+以下按大致优先级列出后续开发计划。标有 **good first issue** 的任务无需实验室环境，也完全不涉及无线发射：只需一块开发板、一根天线和一台电脑即可参与开发。
 
-## Cell scanner (`apps/cell_scan`)
+## 小区扫描器（`apps/cell_scan`）
 
-| Item | Notes | |
+| 任务项 | 说明 | 标签 |
 |---|---|---|
-| SIB1 details for 20 MHz cells | Done with lte20's decoders; their work memory goes to PSRAM (boards without PSRAM: not enough internal RAM yet) | |
-| SIB1 details for 5 MHz cells (and 3 / 1.4 MHz) | 15 MHz done (lte20 at 75 PRB); today `details: 10, 15 and 20 MHz cells only for now`; the any-cell tables already cover 6-100 PRB | good first issue |
-| SIB1 for 1-port cells | 2- and 4-port cells (SFBC-FSTD) done; 1-port cells show `details: 2- and 4-port cells only for now` | good first issue |
-| Weak cells: MIB over several frames | One frame today: cells below about -4 dB SNR show `no MIB (weak?)` | |
-| TDD cells | Found and named today (`TDD: not supported`); MIB/SIB1 need the TDD subframe layout | |
-| Extended cyclic prefix | Rare; detection is weak today and there are no details | |
-| 5G NR: SIB1 and the operator name | `nr` finds 5G cells and reads the MIB today (new, little tested). SIB1 needs decoders that are not written (PDCCH, LDPC). Only the scanner knows 5G: there is no 5G phone and no 5G test cell | |
-| More bands | Only what the S3 radio tunes to (1840-2690 MHz in parts); a board that reaches more, or a report of what yours reaches | good first issue (board report) |
-| Faster full scan | About 3000 points; the search per point could skip quiet points earlier | |
-| Re-measure the crystal while signed in | The connecting firmwares start from the stored value but do not store what they learn | |
+| 解码 20 MHz 小区的 SIB1 详情 | 已基于 `lte20` 解码器实现；工作缓冲区分配在 PSRAM 中（无 PSRAM 的开发板片上 RAM 暂不足以容纳） | |
+| 解码 5 MHz（以及 3 / 1.4 MHz）小区的 SIB1 详情 | 15 MHz 已完成（基于 75 PRB 的 `lte20`）；目前非 10/15/20 MHz 小区会提示 `details: 10, 15 and 20 MHz cells only for now`，而通用参数表实际已覆盖 6–100 PRB | good first issue |
+| 解码单天线端口（1-port）小区的 SIB1 | 2 端口与 4 端口小区（SFBC-FSTD）已支持；目前 1 端口小区提示 `details: 2- and 4-port cells only for now` | good first issue |
+| 弱信号小区：跨多帧联合累加解码 MIB | 目前仅使用单帧解码：SNR 低于约 -4 dB 的弱小区会显示 `no MIB (weak?)` | |
+| TDD 小区支持 | 目前已能搜到并标记 `TDD: not supported`；解码 MIB/SIB1 需适配 TDD 子帧结构 | |
+| 扩展循环前缀（Extended CP）支持 | 现网罕见；目前检测能力较弱且不支持解析详情 | |
+| 5G NR：解码 SIB1 与运营商名称 | `nr` 命令目前已能发现 5G 小区并读取 MIB（新功能，测试较少）；解析 SIB1 还需编写 PDCCH 与 LDPC 解码器。目前仅扫描器支持 5G，尚无 5G 终端与 5G 测试基站 | |
+| 更多频段测试反馈 | 受限于 S3 射频调谐范围（分段覆盖 1840–2690 MHz）；欢迎反馈能覆盖更宽频段的硬件或提交实测频段报告 | good first issue (board report) |
+| 加快全频段扫描速度 | 全量扫描约有 3000 个频点栅格；单点搜索算法可更早跳过无信号静默频点 | |
+| 在线连接期间重新校准晶振 | 目前联网固件启动时读取已保存的晶振值，但不会将运行中跟踪到的频偏写回保存 | |
 
-## Connecting (lab only)
+## 入网连接（仅限实验室）
 
-| Item | Status |
+| 任务项 | 当前状态 |
 |---|---|
-| 20 MHz: DNS answered every time | in progress; the phone always reports a data block as received (fixed HARQ-ACK), so the cell does not repeat a missed one |
-| 20 MHz: sockets (needs a smaller memory footprint first) | |
-| Longer links (no reconnect every minute) | built, being tested |
-| Faster uplink | |
-| 10 MHz: signing in without per-cell tables | built, being tested |
-| IPv6 | |
+| 20 MHz 模式：每次均能稳定收到 DNS 响应 | 进行中；目前终端对所有下行数据块固定回复已接收（固定 HARQ-ACK），导致漏收时基站不会重传 |
+| 20 MHz 模式：打通标准套接字（需先缩减内存占用） | |
+| 延长单次连接持续时间（消除每分钟断连重连） | 已实现，正在测试中 |
+| 提升上行传输速率 | |
+| 10 MHz 模式：无需预生成单小区专用表即可直接入网 | 已实现，正在测试中 |
+| IPv6 支持 | |
 
-## Test cell (`apps/cell_tower`, lab only)
+## 单板测试基站（`apps/cell_tower`，仅限实验室）
 
-| Item | Status |
+| 任务项 | 当前状态 |
 |---|---|
-| A phone signs in with a test SIM | done with one Android phone, over a cable |
-| Power control from the cell | works for the phone's data blocks; not for its scheduling requests |
-| Timing corrections from the cell (the timing advance stays 0; a cabled phone holds 15 minutes without them) | next |
-| Several phones at a time | tried in the lab with two phones; one of them still loses requests, so it is not in this code |
-| Ping and DNS answered over the radio | works with one Android phone |
-| Our own S3 phone on our own cell | works over a cable with a special build of the cell (smaller uplink grants, three copies of each block): one link of 12 minutes, 1449 of 1450 requests answered; not in the standard build yet |
+| 商用手机持测试 SIM 卡鉴权注册入网 | 已通过同轴线缆在一台 Android 手机上实测完成 |
+| 基站侧对终端进行功率控制 | 数据信道功控已生效；调度请求（SR）功控尚未实现 |
+| 基站侧下发定时提前量（TA）校准（目前 TA 固定为 0，线缆直连下手机无需校准也可保持 15 分钟连接） | 下一阶段重点 |
+| 多台手机同时接入 | 实验室已尝试两台手机同时接入，其中一台仍存在请求丢失，暂未合入当前公开代码 |
+| 空口响应 Ping 与 DNS 查询 | 已在一台 Android 手机上实测正常 |
+| 自研 S3 终端接入自研 S3 基站 | 配合实验室定制版基站固件（减小上行授权块大小、每块重复发送三次）已在线缆直连下跑通：单次连接持续 12 分钟，1450 次请求成功响应 1449 次；尚未合入标准构建版本 |
 
-Reports help too: a [scan report](../.github/ISSUE_TEMPLATE/scan-report.yml) or a
-[board report](../.github/ISSUE_TEMPLATE/board-report.yml) tells which boards, antennas and bands work.
+提交实测反馈同样很有价值：提交一份[扫描报告](../.github/ISSUE_TEMPLATE/scan-report.yml)或[开发板兼容性报告](../.github/ISSUE_TEMPLATE/board-report.yml)，可以帮助大家了解哪些开发板、天线和频段能够正常工作。
